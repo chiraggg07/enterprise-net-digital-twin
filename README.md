@@ -64,3 +64,7 @@ python scripts/verify_live.py --failover  # Also cuts ISP-1, verifies ISP-2 fail
 ## Pre-Change CI/CD Validation (Batfish)
 
 Open a PR editing `inventory/network.yml`, `templates/`, or `configs/`. The workflow in `.github/workflows/net-ci.yml` verifies zero source-of-truth drift, spins up Batfish, validates BGP sessions, undefined references, and Branch -> HQ reachability, and posts the report directly on the PR.
+
+## Failure Drills & Incident Reports
+
+- [ISP-1 Primary Circuit Outage — Failover Drill & RCA](docs/incidents/isp1-failover-rca.md)
