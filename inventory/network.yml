@@ -60,7 +60,7 @@ nodes:
         entries:
           - seq: 10
             action: permit
-            prefix: 10.10.0.0/16 le 32
+            prefix: 10.99.0.0/16 le 32
       - name: BRANCH-IN
         entries:
           - seq: 10
