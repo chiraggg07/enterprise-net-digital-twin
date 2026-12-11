@@ -7,6 +7,7 @@ on:
       - "inventory/**"
       - "templates/**"
       - "scripts/**"
+      - "requirements.txt"
       - ".github/workflows/net-ci.yml"
 
 permissions:

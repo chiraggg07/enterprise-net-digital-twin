@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 import time
@@ -69,7 +70,7 @@ def check_path(expected_hop: str, label: str) -> None:
     assert expected_hop in trace, f"{label}: expected hop {expected_hop} not in traceroute:\n{trace}"
     assert "10.10.10.10" in trace, f"{label}: destination 10.10.10.10 not reached:\n{trace}"
     ping = run_cmd("branch-host", ["ping", "-c", "2", "-W", "1", "10.10.10.10"])
-    assert "0% packet loss" in ping, f"{label}: ping had packet loss:\n{ping}"
+    assert re.search(r"\b0% packet loss\b", ping), f"{label}: ping had packet loss:\n{ping}"
     print(f"[PASS] {label}: traffic via {expected_hop}, 0% packet loss")
 
 

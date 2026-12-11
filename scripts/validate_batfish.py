@@ -76,6 +76,12 @@ def main() -> int:
                         accepted_paths.append(" -> ".join(hops))
 
         if not accepted_paths:
+            print("\n--- Batfish Debug: fileParseStatus ---")
+            print(bf.q.fileParseStatus().answer().frame().to_string())
+            print("\n--- Batfish Debug: ospfEdges ---")
+            print(bf.q.ospfEdges().answer().frame().to_string())
+            print("\n--- Batfish Debug: hq-edge routes ---")
+            print(bf.q.routes(nodes="hq-edge").answer().frame().to_string())
             failures.append(
                 f"Branch (10.20.1.1) cannot reach HQ App (10.10.10.10); dispositions={dispositions}"
             )

@@ -24,8 +24,6 @@ nodes:
           bfd: true
     ospf:
       router_id: 10.10.0.1
-      networks:
-        - 10.10.0.0/16 area 0.0.0.0
     bfd_profiles:
       - name: fast-failover
         detect_multiplier: 3
@@ -94,8 +92,6 @@ nodes:
         match_prefix_list: BRANCH-IN
     ospf:
       router_id: 10.10.0.2
-      networks:
-        - 10.10.0.0/16 area 0.0.0.0
       default_information_originate: always
       redistribute_bgp_route_map: BGP-TO-OSPF
     bgp:

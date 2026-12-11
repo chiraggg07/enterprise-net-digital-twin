@@ -4,6 +4,16 @@ A CCNP-level multi-site enterprise network built in **Containerlab (FRR)** with 
 
 ## Topology & Addressing
 
+```mermaid
+flowchart LR
+    bh["branch-host<br/>10.20.1.10/24"] --- be["branch-edge<br/>AS 65002"]
+    be -- "ISP-1 Primary (LP 200)" --- isp1["isp1<br/>AS 65100"]
+    be -- "ISP-2 Backup (LP 100, 3x Prepend)" --- isp2["isp2<br/>AS 65200"]
+    isp1 --- hqe["hq-edge<br/>AS 65001"]
+    isp2 --- hqe
+    hqe -- "OSPF Area 0 + BFD" --- hqc["hq-core<br/>App: 10.10.10.10/32"]
+```
+
 | Site / Role | Node | ASN | Loopback / LAN | Routing Policy |
 |---|---|---|---|---|
 | HQ Core | `hq-core` | 65001 | `10.10.0.1/32`, `10.10.10.10/32` | OSPF Area 0 + BFD |

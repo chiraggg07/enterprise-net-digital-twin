@@ -67,11 +67,22 @@ def main() -> int:
             print(f"Rendered {target.relative_to(REPO_ROOT)}")
 
     if args.check:
-        if drifted:
-            print(
-                f"\nConfig drift detected on: {', '.join(drifted)}. "
-                "Run `python scripts/render_configs.py` to sync."
-            )
+        expected_nodes = set(inventory["nodes"].keys())
+        orphaned = sorted(
+            d.name
+            for d in CONFIGS_DIR.iterdir()
+            if d.is_dir() and (d / "frr.conf").exists() and d.name not in expected_nodes
+        )
+        if drifted or orphaned:
+            if drifted:
+                print(
+                    f"\nConfig drift detected on: {', '.join(drifted)}. "
+                    "Run `python scripts/render_configs.py` to sync."
+                )
+            if orphaned:
+                print(
+                    f"\nOrphaned router config(s) not in inventory/network.yml: {', '.join(orphaned)}."
+                )
             return 1
         print("Config drift check PASSED: all configs match inventory/network.yml.")
     return 0
