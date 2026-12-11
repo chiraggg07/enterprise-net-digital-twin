@@ -1,31 +1,246 @@
-sites:
-  hq:
-    asn: 65001
-    summary_prefix: 10.10.0.0/16
-    routers:
-      hq-core:
-        router_id: 10.10.0.1
-        app_ip: 10.10.10.10/32
-      hq-edge:
-        router_id: 10.10.0.2
-        isp1_peer: 198.51.100.1
-        isp2_peer: 203.0.113.1
-  branch:
-    asn: 65002
-    lan_prefix: 10.20.1.0/24
-    routers:
-      branch-edge:
-        router_id: 10.20.0.1
-        isp1_peer: 198.51.100.5
-        isp2_peer: 203.0.113.5
+# Source of Truth for Enterprise Multi-Site Digital Twin
+# Edit this file and run `python scripts/render_configs.py` to regenerate configs/.
 
-isps:
+frr_version: "9.1"
+
+nodes:
+  hq-core:
+    role: campus-core
+    interfaces:
+      - name: lo
+        ips:
+          - 10.10.0.1/32
+          - 10.10.10.10/32
+        ospf:
+          area: 0.0.0.0
+          passive: true
+      - name: eth1
+        description: to-hq-edge
+        ips:
+          - 10.10.1.1/30
+        ospf:
+          area: 0.0.0.0
+          network: point-to-point
+          bfd: true
+    ospf:
+      router_id: 10.10.0.1
+    bfd_profiles:
+      - name: fast-failover
+        detect_multiplier: 3
+        transmit_interval: 100
+        receive_interval: 100
+
+  hq-edge:
+    role: wan-edge
+    interfaces:
+      - name: lo
+        ips:
+          - 10.10.0.2/32
+        ospf:
+          area: 0.0.0.0
+          passive: true
+      - name: eth1
+        description: to-hq-core
+        ips:
+          - 10.10.1.2/30
+        ospf:
+          area: 0.0.0.0
+          network: point-to-point
+          bfd: true
+      - name: eth2
+        description: to-isp1-primary
+        ips:
+          - 198.51.100.2/30
+      - name: eth3
+        description: to-isp2-backup
+        ips:
+          - 203.0.113.2/30
+    prefix_lists:
+      - name: HQ-OUT
+        entries:
+          - seq: 10
+            action: permit
+            prefix: 10.10.0.0/16 le 32
+      - name: BRANCH-IN
+        entries:
+          - seq: 10
+            action: permit
+            prefix: 10.20.0.0/16 le 32
+    route_maps:
+      - name: ISP1-IN
+        seq: 10
+        action: permit
+        match_prefix_list: BRANCH-IN
+        set_local_pref: 200
+      - name: ISP1-OUT
+        seq: 10
+        action: permit
+        match_prefix_list: HQ-OUT
+      - name: ISP2-IN
+        seq: 10
+        action: permit
+        match_prefix_list: BRANCH-IN
+        set_local_pref: 100
+      - name: ISP2-OUT
+        seq: 10
+        action: permit
+        match_prefix_list: HQ-OUT
+        set_as_path_prepend: "65001 65001 65001"
+      - name: BGP-TO-OSPF
+        seq: 10
+        action: permit
+        match_prefix_list: BRANCH-IN
+    ospf:
+      router_id: 10.10.0.2
+      default_information_originate: always
+      redistribute_bgp_route_map: BGP-TO-OSPF
+    bgp:
+      asn: 65001
+      router_id: 10.10.0.2
+      networks:
+        - 10.10.0.0/16
+      aggregates:
+        - 10.10.0.0/16 summary-only
+      redistribute_ospf: true
+      neighbors:
+        - ip: 198.51.100.1
+          remote_as: 65100
+          description: ISP1-PRIMARY
+          bfd: true
+          route_map_in: ISP1-IN
+          route_map_out: ISP1-OUT
+          maximum_prefix: 50
+        - ip: 203.0.113.1
+          remote_as: 65200
+          description: ISP2-BACKUP
+          bfd: true
+          route_map_in: ISP2-IN
+          route_map_out: ISP2-OUT
+          maximum_prefix: 50
+    static_routes:
+      - prefix: 10.10.0.0/16
+        next_hop: Null0
+
   isp1:
-    asn: 65100
-    role: primary
-    local_pref: 200
+    role: isp-primary
+    interfaces:
+      - name: lo
+        ips:
+          - 198.51.100.254/32
+      - name: eth1
+        description: to-hq-edge
+        ips:
+          - 198.51.100.1/30
+      - name: eth2
+        description: to-branch-edge
+        ips:
+          - 198.51.100.5/30
+    bgp:
+      asn: 65100
+      router_id: 198.51.100.254
+      neighbors:
+        - ip: 198.51.100.2
+          remote_as: 65001
+          bfd: true
+          activate: true
+        - ip: 198.51.100.6
+          remote_as: 65002
+          bfd: true
+          activate: true
+
   isp2:
-    asn: 65200
-    role: backup
-    local_pref: 100
-    as_path_prepend_count: 3
+    role: isp-backup
+    interfaces:
+      - name: lo
+        ips:
+          - 203.0.113.254/32
+      - name: eth1
+        description: to-hq-edge
+        ips:
+          - 203.0.113.1/30
+      - name: eth2
+        description: to-branch-edge
+        ips:
+          - 203.0.113.5/30
+    bgp:
+      asn: 65200
+      router_id: 203.0.113.254
+      neighbors:
+        - ip: 203.0.113.2
+          remote_as: 65001
+          bfd: true
+          activate: true
+        - ip: 203.0.113.6
+          remote_as: 65002
+          bfd: true
+          activate: true
+
+  branch-edge:
+    role: branch-edge
+    interfaces:
+      - name: lo
+        ips:
+          - 10.20.0.1/32
+      - name: eth1
+        description: to-isp1-primary
+        ips:
+          - 198.51.100.6/30
+      - name: eth2
+        description: to-isp2-backup
+        ips:
+          - 203.0.113.6/30
+      - name: eth3
+        description: branch-lan
+        ips:
+          - 10.20.1.1/24
+    prefix_lists:
+      - name: BRANCH-OUT
+        entries:
+          - seq: 10
+            action: permit
+            prefix: 10.20.0.0/16 le 32
+      - name: HQ-IN
+        entries:
+          - seq: 10
+            action: permit
+            prefix: 10.10.0.0/16 le 32
+    route_maps:
+      - name: ISP1-IN
+        seq: 10
+        action: permit
+        match_prefix_list: HQ-IN
+        set_local_pref: 200
+      - name: ISP1-OUT
+        seq: 10
+        action: permit
+        match_prefix_list: BRANCH-OUT
+      - name: ISP2-IN
+        seq: 10
+        action: permit
+        match_prefix_list: HQ-IN
+        set_local_pref: 100
+      - name: ISP2-OUT
+        seq: 10
+        action: permit
+        match_prefix_list: BRANCH-OUT
+        set_as_path_prepend: "65002 65002 65002"
+    bgp:
+      asn: 65002
+      router_id: 10.20.0.1
+      networks:
+        - 10.20.1.0/24
+      neighbors:
+        - ip: 198.51.100.5
+          remote_as: 65100
+          description: ISP1-PRIMARY
+          bfd: true
+          route_map_in: ISP1-IN
+          route_map_out: ISP1-OUT
+          maximum_prefix: 50
+        - ip: 203.0.113.5
+          remote_as: 65200
+          description: ISP2-BACKUP
+          bfd: true
+          route_map_in: ISP2-IN
+          route_map_out: ISP2-OUT
+          maximum_prefix: 50

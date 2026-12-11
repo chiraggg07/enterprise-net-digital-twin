@@ -5,7 +5,9 @@ on:
     paths:
       - "configs/**"
       - "inventory/**"
+      - "templates/**"
       - "scripts/**"
+      - ".github/workflows/net-ci.yml"
 
 permissions:
   contents: read
@@ -27,8 +29,11 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install pybatfish
-        run: pip install pybatfish
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Check source-of-truth config drift
+        run: python scripts/render_configs.py --check
 
       - name: Run Batfish validation
         id: validate

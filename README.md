@@ -32,6 +32,25 @@ docker exec -it clab-enterprise-digital-twin-hq-edge vtysh -c "conf t" -c "int e
 sudo containerlab destroy -t topology.clab.yml
 ```
 
+## Source of Truth & Config Generation
+
+All router configs are generated from `inventory/network.yml` via `templates/frr.conf.j2`:
+
+```bash
+pip install -r requirements.txt
+python scripts/render_configs.py          # Render configs/<node>/frr.conf
+python scripts/render_configs.py --check  # Verify zero drift between YAML and configs/
+```
+
+## Automated Live Verification
+
+With the Containerlab topology deployed, run the automated validation suite:
+
+```bash
+python scripts/verify_live.py             # OSPF Full, 4x eBGP Established, primary ISP-1 path
+python scripts/verify_live.py --failover  # Also cuts ISP-1, verifies ISP-2 failover & recovery
+```
+
 ## Pre-Change CI/CD Validation (Batfish)
 
-Push this repo to GitHub and open a PR editing any file under `configs/`. The workflow in `.github/workflows/net-ci.yml` spins up Batfish, validates BGP sessions, undefined references, and Branch -> HQ reachability, and posts the report directly on the PR.
+Open a PR editing `inventory/network.yml`, `templates/`, or `configs/`. The workflow in `.github/workflows/net-ci.yml` verifies zero source-of-truth drift, spins up Batfish, validates BGP sessions, undefined references, and Branch -> HQ reachability, and posts the report directly on the PR.
