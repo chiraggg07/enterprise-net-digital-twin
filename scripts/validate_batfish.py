@@ -59,23 +59,29 @@ def main() -> int:
         else:
             report_lines.append(f"- **BGP Sessions:** PASS ({len(bgp)}/{len(bgp)} established)")
 
-        # 3. Critical reachability & primary path: Branch LAN (10.20.1.10) -> HQ App (10.10.10.10)
+        # 3. Critical reachability & primary path: Branch LAN (10.20.1.1) -> HQ App (10.10.10.10)
         trace_df = bf.q.traceroute(
-            startLocation='@enter("branch-edge"[eth3])',
-            headers=HeaderConstraints(srcIps="10.20.1.10", dstIps="10.10.10.10"),
+            startLocation="branch-edge",
+            headers=HeaderConstraints(srcIps="10.20.1.1", dstIps="10.10.10.10"),
         ).answer().frame()
 
         accepted_paths: list[str] = []
+        dispositions: list[str] = []
         if not trace_df.empty:
             for traces in trace_df["Traces"]:
                 for trace in traces:
+                    dispositions.append(str(trace.disposition))
                     if trace.disposition == "ACCEPTED":
                         hops = [hop.node for hop in trace.hops]
                         accepted_paths.append(" -> ".join(hops))
 
         if not accepted_paths:
-            failures.append("Branch (10.20.1.10) cannot reach HQ App (10.10.10.10).")
-            report_lines.append("- **Reachability (Branch -> HQ App):** FAIL")
+            failures.append(
+                f"Branch (10.20.1.1) cannot reach HQ App (10.10.10.10); dispositions={dispositions}"
+            )
+            report_lines.append(
+                f"- **Reachability (Branch -> HQ App):** FAIL (dispositions: `{dispositions}`)"
+            )
         else:
             primary_via_isp1 = any("isp1" in p for p in accepted_paths)
             path_str = accepted_paths[0]
