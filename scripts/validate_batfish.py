@@ -61,7 +61,7 @@ def main() -> int:
 
         # 3. Critical reachability & primary path: Branch LAN (10.20.1.10) -> HQ App (10.10.10.10)
         trace_df = bf.q.traceroute(
-            startLocation="@enter(branch-edge[eth3])",
+            startLocation='@enter("branch-edge"[eth3])',
             headers=HeaderConstraints(srcIps="10.20.1.10", dstIps="10.10.10.10"),
         ).answer().frame()
 
