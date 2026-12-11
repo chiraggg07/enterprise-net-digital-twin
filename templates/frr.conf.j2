@@ -1,0 +1,120 @@
+frr version {{ frr_version }}
+frr defaults traditional
+hostname {{ hostname }}
+!
+{% for iface in node.interfaces %}
+interface {{ iface.name }}
+{% if iface.description is defined %}
+ description {{ iface.description }}
+{% endif %}
+{% for ip in iface.ips %}
+ ip address {{ ip }}
+{% endfor %}
+{% if iface.ospf is defined %}
+ ip ospf area {{ iface.ospf.area }}
+{% if iface.ospf.network is defined %}
+ ip ospf network {{ iface.ospf.network }}
+{% endif %}
+{% if iface.ospf.passive is defined and iface.ospf.passive %}
+ ip ospf passive
+{% endif %}
+{% if iface.ospf.bfd is defined and iface.ospf.bfd %}
+ ip ospf bfd
+{% endif %}
+{% endif %}
+!
+{% endfor %}
+{% if node.prefix_lists is defined %}
+{% for pl in node.prefix_lists %}
+{% for entry in pl.entries %}
+ip prefix-list {{ pl.name }} seq {{ entry.seq }} {{ entry.action }} {{ entry.prefix }}
+{% endfor %}
+{% endfor %}
+!
+{% endif %}
+{% if node.route_maps is defined %}
+{% for rm in node.route_maps %}
+route-map {{ rm.name }} {{ rm.action }} {{ rm.seq }}
+ match ip address prefix-list {{ rm.match_prefix_list }}
+{% if rm.set_local_pref is defined %}
+ set local-preference {{ rm.set_local_pref }}
+{% endif %}
+{% if rm.set_as_path_prepend is defined %}
+ set as-path prepend {{ rm.set_as_path_prepend }}
+{% endif %}
+!
+{% endfor %}
+{% endif %}
+{% if node.ospf is defined %}
+router ospf
+ ospf router-id {{ node.ospf.router_id }}
+{% for net in node.ospf.networks | default([]) %}
+ network {{ net }}
+{% endfor %}
+{% if node.ospf.default_information_originate is defined %}
+ default-information originate {{ node.ospf.default_information_originate }}
+{% endif %}
+{% if node.ospf.redistribute_bgp_route_map is defined %}
+ redistribute bgp route-map {{ node.ospf.redistribute_bgp_route_map }}
+{% endif %}
+!
+{% endif %}
+{% if node.bgp is defined %}
+router bgp {{ node.bgp.asn }}
+ bgp router-id {{ node.bgp.router_id }}
+ no bgp ebgp-requires-policy
+{% for nbr in node.bgp.neighbors %}
+ neighbor {{ nbr.ip }} remote-as {{ nbr.remote_as }}
+{% if nbr.description is defined %}
+ neighbor {{ nbr.ip }} description {{ nbr.description }}
+{% endif %}
+{% if nbr.bfd is defined and nbr.bfd %}
+ neighbor {{ nbr.ip }} bfd
+{% endif %}
+{% endfor %}
+ !
+ address-family ipv4 unicast
+{% for net in node.bgp.networks | default([]) %}
+  network {{ net }}
+{% endfor %}
+{% for agg in node.bgp.aggregates | default([]) %}
+  aggregate-address {{ agg }}
+{% endfor %}
+{% if node.bgp.redistribute_ospf is defined and node.bgp.redistribute_ospf %}
+  redistribute ospf
+{% endif %}
+{% for nbr in node.bgp.neighbors %}
+{% if nbr.activate is defined and nbr.activate %}
+  neighbor {{ nbr.ip }} activate
+{% endif %}
+{% if nbr.route_map_in is defined %}
+  neighbor {{ nbr.ip }} route-map {{ nbr.route_map_in }} in
+{% endif %}
+{% if nbr.route_map_out is defined %}
+  neighbor {{ nbr.ip }} route-map {{ nbr.route_map_out }} out
+{% endif %}
+{% if nbr.maximum_prefix is defined %}
+  neighbor {{ nbr.ip }} maximum-prefix {{ nbr.maximum_prefix }}
+{% endif %}
+{% endfor %}
+ exit-address-family
+!
+{% endif %}
+{% if node.static_routes is defined %}
+{% for route in node.static_routes %}
+ip route {{ route.prefix }} {{ route.next_hop }}
+{% endfor %}
+!
+{% endif %}
+{% if node.bfd_profiles is defined %}
+bfd
+{% for prof in node.bfd_profiles %}
+ profile {{ prof.name }}
+  detect-multiplier {{ prof.detect_multiplier }}
+  transmit-interval {{ prof.transmit_interval }}
+  receive-interval {{ prof.receive_interval }}
+{% endfor %}
+!
+{% endif %}
+line vty
+!
