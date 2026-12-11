@@ -59,16 +59,35 @@ def main() -> int:
         else:
             report_lines.append(f"- **BGP Sessions:** PASS ({len(bgp)}/{len(bgp)} established)")
 
-        # 3. Critical reachability: Branch LAN -> HQ App (10.10.10.10)
-        reach = bf.q.reachability(
-            pathConstraints={"startLocation": "branch-edge"},
+        # 3. Critical reachability & primary path: Branch LAN (10.20.1.10) -> HQ App (10.10.10.10)
+        trace_df = bf.q.traceroute(
+            startLocation="@enter(branch-edge[eth3])",
             headers=HeaderConstraints(srcIps="10.20.1.10", dstIps="10.10.10.10"),
         ).answer().frame()
-        if reach.empty:
+
+        accepted_paths: list[str] = []
+        if not trace_df.empty:
+            for traces in trace_df["Traces"]:
+                for trace in traces:
+                    if trace.disposition == "ACCEPTED":
+                        hops = [hop.node for hop in trace.hops]
+                        accepted_paths.append(" -> ".join(hops))
+
+        if not accepted_paths:
             failures.append("Branch (10.20.1.10) cannot reach HQ App (10.10.10.10).")
             report_lines.append("- **Reachability (Branch -> HQ App):** FAIL")
         else:
-            report_lines.append("- **Reachability (Branch -> HQ App):** PASS")
+            primary_via_isp1 = any("isp1" in p for p in accepted_paths)
+            path_str = accepted_paths[0]
+            if not primary_via_isp1:
+                failures.append(f"Primary path does not traverse ISP-1: {path_str}")
+                report_lines.append(
+                    f"- **Reachability (Branch -> HQ App):** FAIL (unexpected path: `{path_str}`)"
+                )
+            else:
+                report_lines.append(
+                    f"- **Reachability (Branch -> HQ App):** PASS (`{path_str}`)"
+                )
 
     report = "\n".join(report_lines)
     print(report)
