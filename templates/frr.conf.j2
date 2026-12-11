@@ -48,6 +48,9 @@ route-map {{ rm.name }} {{ rm.action }} {{ rm.seq }}
 {% if node.ospf is defined %}
 router ospf
  ospf router-id {{ node.ospf.router_id }}
+{% for net in node.ospf.networks | default([]) %}
+ network {{ net }}
+{% endfor %}
 {% if node.ospf.default_information_originate is defined %}
  default-information originate {{ node.ospf.default_information_originate }}
 {% endif %}
