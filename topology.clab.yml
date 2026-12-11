@@ -1,0 +1,65 @@
+name: enterprise-digital-twin
+
+topology:
+  defaults:
+    kind: linux
+  nodes:
+    hq-core:
+      image: quay.io/frrouting/frr:9.1.0
+      binds:
+        - configs/daemons:/etc/frr/daemons
+        - configs/vtysh.conf:/etc/frr/vtysh.conf
+        - configs/hq-core/frr.conf:/etc/frr/frr.conf
+      exec:
+        - /usr/lib/frr/watchfrr.sh restart all
+
+    hq-edge:
+      image: quay.io/frrouting/frr:9.1.0
+      binds:
+        - configs/daemons:/etc/frr/daemons
+        - configs/vtysh.conf:/etc/frr/vtysh.conf
+        - configs/hq-edge/frr.conf:/etc/frr/frr.conf
+      exec:
+        - /usr/lib/frr/watchfrr.sh restart all
+
+    isp1:
+      image: quay.io/frrouting/frr:9.1.0
+      binds:
+        - configs/daemons:/etc/frr/daemons
+        - configs/vtysh.conf:/etc/frr/vtysh.conf
+        - configs/isp1/frr.conf:/etc/frr/frr.conf
+      exec:
+        - /usr/lib/frr/watchfrr.sh restart all
+
+    isp2:
+      image: quay.io/frrouting/frr:9.1.0
+      binds:
+        - configs/daemons:/etc/frr/daemons
+        - configs/vtysh.conf:/etc/frr/vtysh.conf
+        - configs/isp2/frr.conf:/etc/frr/frr.conf
+      exec:
+        - /usr/lib/frr/watchfrr.sh restart all
+
+    branch-edge:
+      image: quay.io/frrouting/frr:9.1.0
+      binds:
+        - configs/daemons:/etc/frr/daemons
+        - configs/vtysh.conf:/etc/frr/vtysh.conf
+        - configs/branch-edge/frr.conf:/etc/frr/frr.conf
+      exec:
+        - /usr/lib/frr/watchfrr.sh restart all
+
+    branch-host:
+      image: ghcr.io/srl-labs/network-multitool:latest
+      exec:
+        - ip addr add 10.20.1.10/24 dev eth1
+        - ip link set eth1 up
+        - ip route replace default via 10.20.1.1
+
+  links:
+    - endpoints: ["hq-core:eth1", "hq-edge:eth1"]
+    - endpoints: ["hq-edge:eth2", "isp1:eth1"]
+    - endpoints: ["hq-edge:eth3", "isp2:eth1"]
+    - endpoints: ["isp1:eth2", "branch-edge:eth1"]
+    - endpoints: ["isp2:eth2", "branch-edge:eth2"]
+    - endpoints: ["branch-edge:eth3", "branch-host:eth1"]

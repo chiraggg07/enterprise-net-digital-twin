@@ -1,0 +1,31 @@
+sites:
+  hq:
+    asn: 65001
+    summary_prefix: 10.10.0.0/16
+    routers:
+      hq-core:
+        router_id: 10.10.0.1
+        app_ip: 10.10.10.10/32
+      hq-edge:
+        router_id: 10.10.0.2
+        isp1_peer: 198.51.100.1
+        isp2_peer: 203.0.113.1
+  branch:
+    asn: 65002
+    lan_prefix: 10.20.1.0/24
+    routers:
+      branch-edge:
+        router_id: 10.20.0.1
+        isp1_peer: 198.51.100.5
+        isp2_peer: 203.0.113.5
+
+isps:
+  isp1:
+    asn: 65100
+    role: primary
+    local_pref: 200
+  isp2:
+    asn: 65200
+    role: backup
+    local_pref: 100
+    as_path_prepend_count: 3

@@ -1,0 +1,55 @@
+name: Network Pre-Change Validation
+
+on:
+  pull_request:
+    paths:
+      - "configs/**"
+      - "inventory/**"
+      - "scripts/**"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  batfish-validate:
+    runs-on: ubuntu-latest
+    services:
+      batfish:
+        image: batfish/batfish:latest
+        ports:
+          - 9996:9996
+          - 9997:9997
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install pybatfish
+        run: pip install pybatfish
+
+      - name: Run Batfish validation
+        id: validate
+        continue-on-error: true
+        run: python scripts/validate_batfish.py
+
+      - name: Comment PR with blast-radius report
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const body = fs.existsSync('batfish_report.md')
+              ? fs.readFileSync('batfish_report.md', 'utf8')
+              : 'Batfish validation failed before generating a report.';
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body
+            });
+
+      - name: Enforce gate
+        if: steps.validate.outcome == 'failure'
+        run: exit 1

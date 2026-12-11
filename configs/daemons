@@ -1,0 +1,6 @@
+zebra=yes
+bgpd=yes
+ospfd=yes
+bfdd=yes
+staticd=yes
+vtysh_enable=yes
